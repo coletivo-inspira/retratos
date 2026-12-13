@@ -1,9 +1,18 @@
 import hashlib
+from shutil import copyfileobj
+from uuid import uuid4
 from pathlib import Path
 from datetime import datetime
 from fastapi import UploadFile
 
 STORAGE_ROOT = Path("storage/photos")
+IMAGE_SUFFIXES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/gif": ".gif",
+}
+
 
 def calculate_hash(file: UploadFile) -> str:
     hash_sha256 = hashlib.sha256()
@@ -19,7 +28,9 @@ def save_photo_file(file: UploadFile) -> tuple[str, str]:
     month = f"{now.month:02d}"
     target_dir = STORAGE_ROOT / year / month
     target_dir.mkdir(parents=True, exist_ok=True)
-    file_path = target_dir / file.filename
-    with open(file_path, "wb") as buffer:
-        buffer.write(file.file.read())
-    return file.filename, str(file_path)
+    # Storage keys never contain the client-supplied name.
+    name = uuid4().hex + IMAGE_SUFFIXES.get(file.content_type, "")
+    file_path = target_dir / name
+    with file_path.open("xb") as buffer:
+        copyfileobj(file.file, buffer, length=64 * 1024)
+    return name, str(file_path)

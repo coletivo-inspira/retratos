@@ -2,9 +2,7 @@ from sqlalchemy.orm import Session
 from app.models.photo import Photo
 from app.models.photo_person import PhotoPerson
 from app.models.person import Person
-from app.models.location import Location
-from app.models.enums import PhotoStatus, Visibility
-from app.models.enums import ConsentType
+from app.models.enums import ConsentType, PhotoStatus, Visibility
 from app.models.consent import Consent
 
 
@@ -31,13 +29,15 @@ def get_public_photo_detail(db: Session, photo_id: int):
             PhotoPerson.role,
         )
         .join(PhotoPerson, PhotoPerson.person_id == Person.id)
-        .outerjoin(
+        .join(
             Consent,
             (Consent.photo_id == photo.id) & (Consent.person_id == Person.id),
         )
         .filter(
-            (Consent.consent_type == ConsentType.PUBLICO) | (Consent.id.is_(None))
+            PhotoPerson.photo_id == photo.id,
+            Consent.consent_type == ConsentType.PUBLICO,
         )
+        .distinct()
         .all()
     )
 

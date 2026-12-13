@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from app.models.story import Story
-from app.models.enums import Visibility
+from app.models.enums import PhotoStatus, Visibility
+from app.models.photo import Photo
 
 
 def create_story(
@@ -39,9 +40,12 @@ def list_stories_by_photo(db: Session, photo_id: int):
 def list_public_stories_by_photo(db: Session, photo_id: int):
     return (
         db.query(Story)
+        .join(Photo, Photo.id == Story.photo_id)
         .filter(
             Story.photo_id == photo_id,
-            Story.visibility == Visibility.PUBLICA
+            Story.visibility == Visibility.PUBLICA,
+            Photo.status == PhotoStatus.VALIDADA,
+            Photo.visibility == Visibility.PUBLICA,
         )
         .order_by(Story.created_at.asc())
         .all()

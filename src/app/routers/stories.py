@@ -1,16 +1,16 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.dependencies.auth import get_curator_user
 from app.dependencies.db import get_db
 from app.schemas.story import CreateStoryRequest, StoryResponse
 from app.repositories.story_repository import (
     create_story,
     list_stories_by_photo,
-    list_public_stories_by_photo,
 )
 from app.models.photo import Photo
 
-router = APIRouter(prefix="/stories", tags=["Histórias"])
+router = APIRouter(prefix="/stories", tags=["Histórias"], dependencies=[Depends(get_curator_user)])
 
 
 @router.post("/photos/{photo_id}", response_model=StoryResponse)

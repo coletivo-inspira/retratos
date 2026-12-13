@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.dependencies.auth import get_curator_user
 from app.dependencies.db import get_db
 from app.schemas.consent import CreateConsentRequest
 from app.repositories.consent_repository import (
@@ -10,7 +11,7 @@ from app.repositories.consent_repository import (
 from app.models.photo import Photo
 from app.models.person import Person
 
-router = APIRouter(prefix="/consents", tags=["Consentimento"])
+router = APIRouter(prefix="/consents", tags=["Consentimento"], dependencies=[Depends(get_curator_user)])
 
 
 @router.post("/photos/{photo_id}/people/{person_id}")
