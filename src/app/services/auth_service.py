@@ -8,7 +8,9 @@ Responsável por:
 """
 
 from datetime import datetime, timedelta, timezone
+from hmac import compare_digest, digest
 from typing import Optional
+import bcrypt
 import jwt
 from passlib.context import CryptContext
 from sqlalchemy.orm import Session
@@ -33,7 +35,7 @@ from app.schemas.auth import (
 
 
 # Contexto de criptografia para senhas
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+pwd_context = CryptContext(schemes=["pbkdf2_sha256"], pbkdf2_sha256__default_rounds=600_000)
 
 
 # ============================================
@@ -41,13 +43,25 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 # ============================================
 
 def hash_password(password: str) -> str:
-    """Gera hash seguro da senha usando bcrypt."""
+    """Gera o hash da senha sem truncar caracteres Unicode."""
     return pwd_context.hash(password)
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verifica se a senha corresponde ao hash."""
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        if hashed_password.startswith(("$2a$", "$2b$", "$2y$")):
+            # Verificação de contas legadas. Novas senhas não usam bcrypt.
+            password = plain_password.encode("utf-8")
+            return len(password) <= 72 and bcrypt.checkpw(password, hashed_password.encode("ascii"))
+        return pwd_context.verify(plain_password, hashed_password)
+    except (ValueError, TypeError):
+        return False
+
+
+def _session_binding(password_hash: str) -> str:
+    """Vincula a sessão à credencial atual sem colocar seu hash no token."""
+    return digest(SECRET_KEY.encode(), b"retratos-session-v1:" + password_hash.encode(), "sha256").hex()
 
 
 # ============================================
@@ -70,12 +84,9 @@ def create_access_token(
     """
     to_encode = data.copy()
     
-    if expires_delta:
-        expire = datetime.now(timezone.utc) + expires_delta
-    else:
-        expire = datetime.now(timezone.utc) + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
-    
-    to_encode.update({"exp": expire})
+    now = datetime.now(timezone.utc)
+    duration = expires_delta if expires_delta is not None else timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
+    to_encode.update({"iat": now, "exp": now + duration})
     encoded_jwt = jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
     return encoded_jwt
 
@@ -91,7 +102,7 @@ def decode_access_token(token: str) -> Optional[dict]:
         Dados decodificados ou None se inválido/expirado
     """
     try:
-        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM], options={"require": ["exp", "iat", "sub", "sv"]})
         return payload
     except jwt.ExpiredSignatureError:
         return None
@@ -208,7 +219,7 @@ def login_user(
         return None
     
     # Cria token com ID do usuário
-    access_token = create_access_token(data={"sub": str(user.id)})
+    access_token = create_access_token(data={"sub": str(user.id), "sv": _session_binding(user.password_hash)})
     
     return TokenResponse(
         access_token=access_token,
@@ -231,14 +242,22 @@ def get_current_user_from_token(
     Returns:
         Usuário ou None se token inválido
     """
-    user_id = get_user_id_from_token(token)
-    
-    if user_id is None:
+    payload = decode_access_token(token)
+    if payload is None:
         return None
-    
+
+    binding = payload["sv"]
+    if not isinstance(binding, str) or len(binding) != 64 or not binding.isascii():
+        return None
+
+    try:
+        user_id = int(payload["sub"])
+    except (ValueError, TypeError):
+        return None
     user = get_user_by_id(db, user_id)
-    
     if user is None or not user.is_active:
         return None
-    
+
+    if not compare_digest(binding, _session_binding(user.password_hash)):
+        return None
     return user

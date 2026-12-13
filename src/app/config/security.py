@@ -1,34 +1,31 @@
-"""
-Configurações de segurança e autenticação.
-
-Este módulo centraliza as configurações sensíveis do sistema.
-Em produção, use variáveis de ambiente para SECRET_KEY.
-"""
-
+"""Configurações de segurança e autenticação."""
 import os
 from datetime import timedelta
+from secrets import token_urlsafe
 
-# Chave secreta para assinatura de tokens JWT
-# Em produção, defina via variável de ambiente: export SECRET_KEY="sua-chave-secreta-aqui"
-SECRET_KEY = os.getenv("SECRET_KEY", "retratos-bonito-dev-secret-key-change-in-production")
 
-# Algoritmo de criptografia do JWT
+def _secret_key() -> str:
+    key = os.getenv("SECRET_KEY")
+    production = os.getenv("RETRATOS_ENV", "development").lower() == "production"
+    # Em desenvolvimento uma chave por processo evita distribuir um valor fixo.
+    if key is None and not production:
+        return token_urlsafe(48)
+    if key is None or len(key.strip()) < 32:
+        raise RuntimeError("Configure SECRET_KEY com uma chave aleatória de pelo menos 32 caracteres.")
+    return key
+
+
+SECRET_KEY = _secret_key()
 ALGORITHM = "HS256"
-
-# Tempo de expiração do token de acesso
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))  # 24 horas
-
-# Tempo de expiração como timedelta
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+if not 1 <= ACCESS_TOKEN_EXPIRE_MINUTES <= 1440:
+    raise RuntimeError("ACCESS_TOKEN_EXPIRE_MINUTES deve estar entre 1 e 1440.")
 ACCESS_TOKEN_EXPIRE = timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
 
-# Configurações de senha
-PASSWORD_MIN_LENGTH = 6
+PASSWORD_MIN_LENGTH = 12
 PASSWORD_MAX_LENGTH = 128
 
-# Papéis disponíveis no sistema
 ROLE_USER = "user"
 ROLE_CURATOR = "curator"
 ROLE_ADMIN = "admin"
-
-# Lista de papéis válidos
 VALID_ROLES = [ROLE_USER, ROLE_CURATOR, ROLE_ADMIN]
