@@ -32,8 +32,13 @@ export default function RegisterPage() {
       return
     }
 
-    if (password.length < 6) {
-      setError('A senha deve ter pelo menos 6 caracteres')
+    const passwordLength = Array.from(password).length
+    if (passwordLength > 128) {
+      setError('A senha deve ter até 128 caracteres')
+      return
+    }
+    if (passwordLength < 12) {
+      setError('A senha deve ter pelo menos 12 caracteres')
       return
     }
 
@@ -109,8 +114,7 @@ export default function RegisterPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 transition-colors"
-              placeholder="Pelo menos 6 caracteres"
-              minLength={6}
+              placeholder="De 12 a 128 caracteres"
               required
             />
           </div>

@@ -1,6 +1,8 @@
 from pydantic import BaseModel, EmailStr, Field
 from datetime import datetime
 
+from app.config.security import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
+
 
 # ============================================
 # Schemas de Registro e Login
@@ -10,13 +12,13 @@ class UserRegisterRequest(BaseModel):
     """Dados para criar uma nova conta de contribuidor."""
     name: str = Field(..., min_length=2, max_length=255, description="Nome completo")
     email: EmailStr = Field(..., description="Email para acesso")
-    password: str = Field(..., min_length=6, max_length=128, description="Senha de acesso")
+    password: str = Field(..., min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH, description="Senha de acesso")
 
 
 class UserLoginRequest(BaseModel):
     """Credenciais para entrar na conta."""
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=1, max_length=PASSWORD_MAX_LENGTH)
 
 
 class TokenResponse(BaseModel):
@@ -78,8 +80,8 @@ class UserUpdateRequest(BaseModel):
 
 class PasswordChangeRequest(BaseModel):
     """Dados para alterar senha."""
-    current_password: str
-    new_password: str = Field(..., min_length=6, max_length=128)
+    current_password: str = Field(..., min_length=1, max_length=PASSWORD_MAX_LENGTH)
+    new_password: str = Field(..., min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH)
 
 
 # ============================================
