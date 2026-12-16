@@ -104,7 +104,7 @@ def get_my_photos(
     ]
 
 
-@router.post("/{photo_id}/people")
+@router.post("/{photo_id}/people", dependencies=[Depends(get_curator_user)])
 def add_person(
     photo_id: int,
     payload: LinkPersonToPhotoRequest,
@@ -152,7 +152,11 @@ def curate_photo(
     }
 
 
-@router.get("/{photo_id}/people", response_model=list[PhotoPersonResponse])
+@router.get(
+    "/{photo_id}/people",
+    response_model=list[PhotoPersonResponse],
+    dependencies=[Depends(get_curator_user)],
+)
 def get_people_from_photo(
     photo_id: int,
     db: Session = Depends(get_db)
